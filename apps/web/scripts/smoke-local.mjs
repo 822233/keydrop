@@ -26,7 +26,7 @@ console.log('通過：全新資料庫初始化。');
 await request('/api/setup',{body:{secret:env.SETUP_SECRET,password,name:'Second administrator'},expected:409});
 await request('/api/auth/sign-in/email',{body:{email:env.ADMIN_EMAIL,password},cookies:admin});
 assert.ok(admin.size>0,'登入未建立 session cookie。');
-const shadowEmail=`mp-${randomBytes(31).toString('hex')}@users.invalid`;
+const shadowEmail=`mp-${randomBytes(31).toString('hex').slice(0,61)}@users.invalid`;
 const shadowPassword=randomBytes(32).toString('hex');
 const shadow=await request('/api/auth/sign-up/email',{body:{name:'Media Parser 用户 1',email:shadowEmail,password:shadowPassword},cookies:guest});
 assert.ok(typeof shadow.user?.id==='string'&&shadow.user.id.length>0,'影子账号注册未返回真实 Keydrop 用户 ID。');
