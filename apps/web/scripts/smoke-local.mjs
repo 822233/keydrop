@@ -48,12 +48,20 @@ assert.equal(inventory.total,1000);
 console.log('通過：產生 1,000 個碼、冪等重送與庫存查詢。');
 const campaign=await request('/api/campaigns',{body:{productId:product.id,batchId:batch.id,name:'Free smoke',slug:'free-smoke',conditions:{type:'always'}},cookies:admin,expected:201});
 await request(`/api/campaigns/${campaign.id}`,{method:'PATCH',body:{version:campaign.version,status:'active'},cookies:admin});
+// 已登入但未驗證信箱的影子帳號可免費領碼；這與匿名瀏覽器首次領取是兩條不同流程。
 const claimInput={campaignId:campaign.id,idempotencyKey:randomUUID()};
-await request('/api/claims',{body:claimInput,cookies:guest,expected:428});
-const claim=await request('/api/claims',{body:claimInput,cookies:guest});
-const sameClaim=await request('/api/claims',{body:claimInput,cookies:guest});
-assert.deepEqual(sameClaim,claim);
+const accountClaim=await request('/api/claims',{body:claimInput,cookies:guest});
+const accountReplay=await request('/api/claims',{body:claimInput,cookies:guest});
+assert.deepEqual(accountReplay,accountClaim);
+// 匿名首次請求應先取得簽章瀏覽器 Cookie，回傳 428；攜帶同一 Cookie 重試才真正分配。
+const anonymous=new Map();
+const anonymousClaimInput={campaignId:campaign.id,idempotencyKey:randomUUID()};
+await request('/api/claims',{body:anonymousClaimInput,cookies:anonymous,expected:428});
+assert.ok(anonymous.size>0,'匿名首次領取未建立簽章瀏覽器 Cookie。');
+const anonymousClaim=await request('/api/claims',{body:anonymousClaimInput,cookies:anonymous});
+const anonymousReplay=await request('/api/claims',{body:anonymousClaimInput,cookies:anonymous});
+assert.deepEqual(anonymousReplay,anonymousClaim);
 const remaining=await request('/api/codes/search',{body:{productId:product.id,status:'available'},cookies:admin});
-assert.equal(remaining.total,999);
-console.log('通過：匿名免費領碼與重送，不需要 Stripe 或寄信。');
+assert.equal(remaining.total,998);
+console.log('通過：未驗證帳號與匿名瀏覽器免費領碼、首次 Cookie 握手、冪等重送，不需要 Stripe 或寄信。');
 console.log('本機驗收完成；保留測試資料。測試管理員密碼未保存，請勿將此資料庫用於正式部署。');
