@@ -198,3 +198,4 @@ curl -fsS http://127.0.0.1:8051/api/health
 - Media Parser：`integration/keydrop-cards`。
 - 两个分支均应先通过 GitHub Actions；生产部署建议在验收通过后再合并到主分支。
 - 本指南不会自动修改现有 Sub-Store、8299 端口、Cloudflare Tunnel 既有路由或其他服务器服务。
+- 每次更新部署文档或代码后，仓库根目录 `.github/workflows/ci.yml` 会在该分支收到 push 时自动运行；请以 Actions 中对应最新提交的运行结果作为验收依据。
