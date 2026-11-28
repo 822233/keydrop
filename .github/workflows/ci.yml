@@ -1,4 +1,4 @@
-name: 驗證 Keydrop
+name: 验证 Keydrop
 
 on:
   push:
@@ -27,11 +27,11 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       WRANGLER_SEND_METRICS: 'false'
     steps:
-      - name: 取得原始碼
+      - name: 检出源码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: 定位應用目錄
+      - name: 定位应用目录
         id: app
         shell: bash
         run: |
@@ -40,20 +40,20 @@ jobs:
           else
             echo 'path=.' >> "$GITHUB_OUTPUT"
           fi
-      - name: 安裝 Node.js
+      - name: 安装 Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: 安裝鎖定版本的 pnpm
+      - name: 安装锁定版本的 pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           package_json_file: ${{ steps.app.outputs.path }}/package.json
           run_install: false
-      - name: 安裝相依套件
+      - name: 安装依赖
         working-directory: ${{ steps.app.outputs.path }}
         run: pnpm install --frozen-lockfile
-      - name: 驗證選配寄信綁定型別
+      - name: 验证可选邮件绑定类型
         if: matrix.node == '26'
         working-directory: ${{ steps.app.outputs.path }}
         run: |
@@ -68,19 +68,19 @@ jobs:
           fs.writeFileSync('wrangler.jsonc', text);
           JS
           pnpm run cf-typegen
-      - name: 靜態檢查與測試
+      - name: 静态检查与测试
         working-directory: ${{ steps.app.outputs.path }}
         run: |
           pnpm run lint
           pnpm run typecheck
           pnpm test
           pnpm run test:restore
-      - name: 建置正式 Worker
+      - name: 构建正式 Worker
         working-directory: ${{ steps.app.outputs.path }}
         run: |
           pnpm run build:worker
           pnpm exec wrangler deploy --dry-run --outdir .wrangler/dry-run
-      - name: 驗證全新資料庫與免費分發
+      - name: 验证全新数据库与免费分发
         working-directory: ${{ steps.app.outputs.path }}
         shell: bash
         run: |
@@ -102,7 +102,7 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then
-            echo '本機 Worker 未能啟動；未輸出可能含應用資料的完整日誌。' >&2
+            echo '本地 Worker 未能启动；未输出可能包含应用数据的完整日志。' >&2
             exit 1
           fi
           pnpm run smoke:local "$keydrop_env"

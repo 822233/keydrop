@@ -1,5 +1,10 @@
 import type {ExternalRewardEndpoint,ExternalRewardHook} from '@/lib/server/external-reward-http';
-// 部署者註冊自己控制的服務；後台只能選整合 ID，不能提交任意 URL。
-export const externalRewardEndpoints:Readonly<Record<string,ExternalRewardEndpoint>>={};
-// hook 必須以 operationId 實作持久化冪等，並遵守 signal；與 HTTP 端點 ID 不可重複。
+// 部署者注册自己控制的服务；后台只能选择整合 ID，不能提交任意 URL。
+export const externalRewardEndpoints:Readonly<Record<string,ExternalRewardEndpoint>>={
+  "media-parser": {
+    url: "https://york.qd.je/api/integrations/keydrop/reward",
+    secretName: "MEDIA_PARSER",
+  },
+};
+// hook 必须以 operationId 实现持久化幂等，并遵守 signal；与 HTTP 端点 ID 不可重复。
 export const externalRewardHooks:Readonly<Record<string,ExternalRewardHook>>={};

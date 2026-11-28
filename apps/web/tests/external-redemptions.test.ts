@@ -5,6 +5,8 @@ import {saveRewardRule,redeemCode} from '../src/lib/server/redemptions';
 import type {ExternalDispatcher} from '../src/lib/server/external-redemptions';
 import type {ExternalGrant,ExternalRewardReceipt} from '../src/lib/server/external-reward-http';
 import {reserveOrder} from '../src/lib/server/orders';
+import {createApiToken} from '../src/lib/server/api-tokens';
+import {authenticatedApiOperation} from '../src/lib/server/api-operations';
 const secret='ab'.repeat(32);
 async function setup(){
  const database=testDatabase();const {db}=database;
@@ -118,5 +120,33 @@ it('排程隔離中斷請求；碼已撤銷時人工確認已發放仍記錄兌�
   expect(sqlite.prepare('SELECT revoked_at IS NOT NULL revoked FROM redemptions WHERE id=?').get(attempt.id)?.revoked).toBe(1);
   expect(sqlite.prepare('SELECT status FROM codes WHERE id=?').get(attempt.code_id)?.status).toBe('revoked');
   expect(sqlite.prepare("SELECT count(*) n FROM external_revocations WHERE redemption_id=?").get(attempt.id)?.n).toBe(1);
+ }finally{sqlite.close();}
+});
+
+it('受限 codes:redeem Token 经 API 分派器兑换外部权益，重试只触发一次回调',async()=>{
+ const {db,sqlite,p,raw}=await setup();try{
+  const token=await createApiToken(db,{name:'Media Parser',scopes:['codes:redeem'],productIds:[p.id]});
+  const dispatch=vi.fn<ExternalDispatcher>(async(_integrationId,request)=>({operationId:request.operationId,status:'applied'}));
+  const operation={action:'codes.redeem',productId:p.id,userId:'keydrop-real-user',code:raw.code,idempotencyKey:raw.idempotencyKey};
+  const services={external:dispatch};
+  const first=await authenticatedApiOperation(db,`Bearer ${token.token}`,operation,services);
+  expect(first).toMatchObject({productId:p.id,reward:{kind:'external',integrationId:'partner',payload:{plan:'pro'}}});
+  expect(dispatch).toHaveBeenCalledOnce();
+  const [integrationId,grant]=dispatch.mock.calls[0]!;
+  expect(integrationId).toBe('partner');
+  expect(grant).toMatchObject({
+   productId:p.id,userId:'keydrop-real-user',
+   reward:{payload:{plan:'pro'},repeat:'add',reclaimOnRevoke:true},
+  });
+  const code=sqlite.prepare('SELECT id,use_count FROM codes WHERE product_id=?').get(p.id) as {id:string;use_count:number};
+  expect(grant.codeId).toBe(code.id);
+  expect(await authenticatedApiOperation(db,`Bearer ${token.token}`,operation,services)).toEqual(first);
+  expect(dispatch).toHaveBeenCalledOnce();
+  expect(sqlite.prepare('SELECT use_count FROM codes WHERE id=?').get(code.id)?.use_count).toBe(1);
+  const readOnly=await createApiToken(db,{name:'Read only',scopes:['codes:read'],productIds:[p.id]});
+  await expect(authenticatedApiOperation(db,`Bearer ${readOnly.token}`,operation,services)).rejects.toThrow('API_SCOPE_DENIED');
+  const other=await createProduct(db,{name:'Other product',slug:'other-product'});
+  const wrongProduct=await createApiToken(db,{name:'Wrong product',scopes:['codes:redeem'],productIds:[other.id]});
+  await expect(authenticatedApiOperation(db,`Bearer ${wrongProduct.token}`,operation,services)).rejects.toThrow('API_SCOPE_DENIED');
  }finally{sqlite.close();}
 });
