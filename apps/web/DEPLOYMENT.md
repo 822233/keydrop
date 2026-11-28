@@ -129,7 +129,7 @@ KEYDROP_EXTERNAL_REWARD_SECRET=与Keydrop相同的HMAC密钥
 服务器需要 Docker Engine 和 Docker Compose v2：
 
 ```sh
-docker compose up -d --build
+bash scripts/deploy-server.sh
 docker compose ps
 docker compose logs --tail=100 web
 curl -fsS http://127.0.0.1:8051/api/health
