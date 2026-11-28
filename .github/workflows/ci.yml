@@ -1,4 +1,4 @@
-name: 驗證 Keydrop
+name: 验证 Keydrop
 
 on:
   push:
